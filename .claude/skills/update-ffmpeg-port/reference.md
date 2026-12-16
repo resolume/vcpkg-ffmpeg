@@ -30,6 +30,7 @@ it as the last merge on the first-parent chain, which is the same commit.
            1001-max_chunk_size-from-format-context-in-build_chunks.patch
            1003-avformat_index_get_entry_const_correctness.patch
            1004-h264-videotoolbox-arm64-bframe-size.patch
+           1005-vaapi-runtime-vaMapBuffer2.patch
    ```
 
 2. Inside `if(VCPKG_TARGET_IS_OSX)`, before the `VCPKG_OSX_ARCHITECTURES` lines:
@@ -68,6 +69,7 @@ manifest. `finish-update.sh` rewrites only the two version lines.
 | `1001-max_chunk_size-from-format-context-in-build_chunks.patch` | take max chunk size from the format context in the mov writer |
 | `1003-avformat_index_get_entry_const_correctness.patch` | const correctness on index entries |
 | `1004-h264-videotoolbox-arm64-bframe-size.patch` | b-frame DTS offset of 2 on arm64 for H264 |
+| `1005-vaapi-runtime-vaMapBuffer2.patch` | look up libva 2.21's `vaMapBuffer2` at runtime, falling back to `vaMapBuffer`: a build against newer libva headers also runs on older libva |
 
 There is no `1002`; the gap is deliberate, do not renumber. These are the only
 files in `ports/ffmpeg` this repo owns. `0xxx` patches are upstream's - never

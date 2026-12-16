@@ -1,0 +1,48 @@
+--- a/libavutil/hwcontext_vaapi.c	2026-12-16 15:43:10.864761167 +0100
++++ b/libavutil/hwcontext_vaapi.c	2026-12-16 15:43:21.322486955 +0100
+@@ -60,6 +60,36 @@
+ #include "pixdesc.h"
+ #include "pixfmt.h"
+ 
++#if VA_CHECK_VERSION(1, 21, 0) && !defined(_WIN32)
++#include <dlfcn.h>
++#include "thread.h"
++
++typedef VAStatus (*vaapi_map_buffer2_func)(VADisplay, VABufferID, void **, uint32_t);
++static vaapi_map_buffer2_func vaapi_map_buffer2_ptr;
++
++static void vaapi_load_map_buffer2(void)
++{
++    // libva is already loaded: dlopen() only hands out a reference to it
++    void *libva = dlopen("libva.so.2", RTLD_LAZY | RTLD_LOCAL);
++    if (libva)
++        vaapi_map_buffer2_ptr = (vaapi_map_buffer2_func)dlsym(libva, "vaMapBuffer2");
++}
++
++// vaMapBuffer2() is new in libva 2.21: look it up at runtime instead of
++// linking it, so that a build against newer headers also runs on older libva
++static VAStatus vaapi_map_buffer2(VADisplay display, VABufferID buf_id,
++                                  void **pbuf, uint32_t flags)
++{
++    static AVOnce once = AV_ONCE_INIT;
++    ff_thread_once(&once, vaapi_load_map_buffer2);
++    if (!vaapi_map_buffer2_ptr)
++        return vaMapBuffer(display, buf_id, pbuf);
++    return vaapi_map_buffer2_ptr(display, buf_id, pbuf, flags);
++}
++#elif VA_CHECK_VERSION(1, 21, 0)
++#define vaapi_map_buffer2 vaMapBuffer2
++#endif
++
+ 
+ typedef struct VAAPIDevicePriv {
+ #if HAVE_VAAPI_X11
+@@ -925,7 +955,7 @@
+     if (flags & AV_HWFRAME_MAP_WRITE)
+         vaflags |= VA_MAPBUFFER_FLAG_WRITE;
+     // On drivers not implementing vaMapBuffer2 libva calls vaMapBuffer instead.
+-    vas = vaMapBuffer2(hwctx->display, map->image.buf, &address, vaflags);
++    vas = vaapi_map_buffer2(hwctx->display, map->image.buf, &address, vaflags);
+ #else
+     vas = vaMapBuffer(hwctx->display, map->image.buf, &address);
+ #endif
